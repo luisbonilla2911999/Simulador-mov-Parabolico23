@@ -1,0 +1,2518 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador Científico: Tiro Parabólico Ideal vs. Arrastre Lineal (RK4)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-app: #090d16;
+      --bg-panel: #111827;
+      --bg-card: #182234;
+      --bg-input: #0f172a;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(56, 189, 248, 0.35);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #38bdf8;
+      --accent-blue: #3b82f6;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --accent-purple: #a855f7;
+      --shadow-panel: 0 10px 30px -5px rgba(0, 0, 0, 0.5);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Layout Principal */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* Cabecera Científica */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 20px;
+      background: linear-gradient(180deg, #111827 0%, #0d1320 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(59, 130, 246, 0.1));
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-cyan);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.15);
+    }
+
+    .brand-title h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .brand-title p {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .formula-pill {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .formula-pill span strong {
+      color: var(--accent-cyan);
+      font-weight: 600;
+    }
+
+    /* Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* Panel Lateral de Controles */
+    .sidebar {
+      background-color: var(--bg-panel);
+      border-right: 1px solid var(--border-subtle);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .section-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    }
+
+    .section-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .section-title .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--accent-cyan);
+    }
+
+    /* Controles Paramétricos */
+    .control-group {
+      margin-bottom: 14px;
+    }
+
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .control-name {
+      font-size: 0.83rem;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .control-symbol {
+      color: var(--accent-cyan);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+
+    .control-value-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      min-width: 76px;
+      text-align: right;
+    }
+
+    /* Sliders Personalizados */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #0f172a;
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #7dd3fc;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .range-bounds {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Presets de Gravedad Planetaria */
+    .gravity-presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .preset-btn {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      padding: 5px 4px;
+      font-size: 0.7rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .preset-btn span.g-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--text-muted);
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent-cyan);
+      color: var(--text-primary);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .preset-btn.active {
+      border-color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent-cyan);
+    }
+
+    .preset-btn.active span.g-val {
+      color: #bae6fd;
+    }
+
+    /* Botones de Acción */
+    .action-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.84rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      user-select: none;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+      color: #ffffff;
+      border-color: rgba(125, 211, 252, 0.35);
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
+      font-size: 0.9rem;
+      padding: 12px 16px;
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #0ea5e9 0%, #3b82f6 100%);
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.45);
+    }
+
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.9);
+      color: var(--text-primary);
+      border-color: var(--border-subtle);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.12);
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.28);
+    }
+
+    .btn-danger:hover {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: rgba(244, 63, 94, 0.5);
+      color: #ffffff;
+    }
+
+    /* Selector de Velocidad de Simulación y Opciones Visuales */
+    .sim-options {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.1);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .speed-pills {
+      display: flex;
+      gap: 4px;
+      background: #0f172a;
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .speed-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .speed-btn.active {
+      background: var(--accent-cyan);
+      color: #090d16;
+    }
+
+    /* Historial de Lanzamientos (Leyenda) */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 145px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .history-empty {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 10px 6px;
+      border: 1px dashed rgba(148, 163, 184, 0.18);
+      border-radius: var(--radius-sm);
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      font-size: 0.73rem;
+    }
+
+    .history-item-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .color-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .history-params {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-metrics {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-secondary);
+      font-size: 0.69rem;
+      flex-shrink: 0;
+    }
+
+    /* Área Principal: Canvas + Telemetría */
+    .main-stage {
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 14px;
+      min-width: 0;
+      background: radial-gradient(circle at 50% 35%, #111b2e 0%, #090d16 100%);
+    }
+
+    /* Panel de Telemetría Superior */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .metric-card {
+      background: rgba(17, 24, 39, 0.88);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .metric-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 100%;
+      background: var(--card-accent, var(--accent-cyan));
+    }
+
+    .metric-label {
+      font-size: 0.71rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .metric-unit {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-left: 2px;
+    }
+
+    .metric-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* Contenedor del Lienzo Canvas */
+    .canvas-wrapper {
+      position: relative;
+      flex: 1;
+      min-height: 410px;
+      background-color: #070b14;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-panel);
+    }
+
+    canvas#simCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* HUD Flotante sobre el Canvas */
+    .canvas-hud-top {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-chip {
+      background: rgba(9, 13, 22, 0.82);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-line {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .canvas-status-badge {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      background: rgba(9, 13, 22, 0.82);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      pointer-events: none;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--accent-cyan);
+    }
+
+    .status-dot.running {
+      background-color: var(--accent-emerald);
+      box-shadow: 0 0 8px var(--accent-emerald);
+      animation: pulse 1.2s infinite;
+    }
+
+    .status-dot.paused {
+      background-color: var(--accent-amber);
+    }
+
+    .status-dot.landed {
+      background-color: var(--accent-rose);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(1.25); }
+    }
+
+    /* Scrollbar sutil */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.38);
+    }
+
+    /* Responsividad */
+    @media (max-width: 1200px) {
+      .telemetry-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (max-width: 900px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        border-right: none;
+        border-bottom: 1px solid var(--border-subtle);
+        order: 2;
+      }
+      .main-stage {
+        order: 1;
+      }
+      .canvas-wrapper {
+        min-height: 360px;
+        height: 54vh;
+      }
+      .formula-pill {
+        display: none;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .telemetry-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .topbar {
+        padding: 10px 14px;
+      }
+      .main-stage, .sidebar {
+        padding: 12px;
+      }
+      .canvas-hud-top {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Cabecera -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 19h18" />
+            <path d="M4 19C6.5 7 14.5 7 19 19" stroke="#38bdf8" />
+            <path d="M4 19C6.2 9.5 11.5 10.5 14.5 19" stroke="#ef4444" stroke-dasharray="2 2" />
+            <circle cx="11.5" cy="10.2" r="2" fill="#ef4444" />
+          </svg>
+        </div>
+        <div class="brand-title">
+          <h1>Laboratorio de Cinemática: Tiro Ideal vs. Arrastre Lineal</h1>
+          <p>Comparativa simultánea: Cinemática Exacta (Cian) vs. RK4 dt = 0.01s con F = −b·v (Rojo)</p>
+        </div>
+      </div>
+
+      <div class="formula-pill" title="Ecuaciones diferenciales del modelo con arrastre lineal">
+        <span><strong>Ideal:</strong> a = (0, −g)</span>
+        <span>•</span>
+        <span><strong>Arrastre (RK4):</strong> a = (−(b/m)·vₓ, −g − (b/m)·vᵧ)</span>
+      </div>
+    </header>
+
+    <!-- Área de Trabajo -->
+    <main class="workspace">
+      <!-- Panel de Control Izquierdo -->
+      <aside class="sidebar">
+        <!-- Parámetros Iniciales -->
+        <section class="section-card">
+          <div class="section-header">
+            <h2 class="section-title"><span class="dot"></span>Parámetros Físicos</h2>
+            <span style="font-size: 0.7rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">SI (m, s, kg)</span>
+          </div>
+
+          <!-- Velocidad Inicial v0 -->
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="sliderV0" class="control-name">Velocidad inicial <span class="control-symbol">(v₀)</span></label>
+              <span id="valV0" class="control-value-badge">45 m/s</span>
+            </div>
+            <input type="range" id="sliderV0" min="5" max="100" step="1" value="45" />
+            <div class="range-bounds"><span>5 m/s</span><span>50 m/s</span><span>100 m/s</span></div>
+          </div>
+
+          <!-- Ángulo de Lanzamiento θ -->
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="sliderAngle" class="control-name">Ángulo de lanzamiento <span class="control-symbol">(θ)</span></label>
+              <span id="valAngle" class="control-value-badge">45°</span>
+            </div>
+            <input type="range" id="sliderAngle" min="0" max="90" step="1" value="45" />
+            <div class="range-bounds"><span>0° (Horiz.)</span><span>45°</span><span>90° (Vert.)</span></div>
+          </div>
+
+          <!-- Altura Inicial y0 -->
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="sliderY0" class="control-name">Altura inicial <span class="control-symbol">(y₀)</span></label>
+              <span id="valY0" class="control-value-badge">0 m</span>
+            </div>
+            <input type="range" id="sliderY0" min="0" max="50" step="1" value="0" />
+            <div class="range-bounds"><span>0 m (Suelo)</span><span>25 m</span><span>50 m</span></div>
+          </div>
+
+          <!-- Gravedad g -->
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="sliderG" class="control-name">Gravedad <span class="control-symbol">(g)</span></label>
+              <span id="valG" class="control-value-badge">9.81 m/s²</span>
+            </div>
+            <input type="range" id="sliderG" min="1.6" max="24.8" step="0.01" value="9.81" />
+            <div class="range-bounds"><span>1.6 m/s²</span><span>13.2 m/s²</span><span>24.8 m/s²</span></div>
+
+            <!-- Botones rápidos de gravedad -->
+            <div class="gravity-presets" role="group" aria-label="Valores de gravedad planetaria">
+              <button type="button" class="preset-btn" data-g="1.62">
+                <span>Luna</span>
+                <span class="g-val">1.62</span>
+              </button>
+              <button type="button" class="preset-btn" data-g="3.72">
+                <span>Marte</span>
+                <span class="g-val">3.72</span>
+              </button>
+              <button type="button" class="preset-btn active" data-g="9.81">
+                <span>Tierra</span>
+                <span class="g-val">9.81</span>
+              </button>
+              <button type="button" class="preset-btn" data-g="24.80">
+                <span>Júpiter</span>
+                <span class="g-val">24.80</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Coeficiente de arrastre lineal b -->
+          <div class="control-group" style="padding-top: 10px; border-top: 1px solid rgba(148, 163, 184, 0.12);">
+            <div class="control-label-row">
+              <label for="sliderB" class="control-name">Arrastre lineal <span class="control-symbol" style="color: #f87171;">(b)</span></label>
+              <span id="valB" class="control-value-badge" style="color: #fca5a5; background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35);">0.15 kg/s</span>
+            </div>
+            <input type="range" id="sliderB" min="0" max="1" step="0.01" value="0.15" />
+            <div class="range-bounds"><span>0 (Sin fricción)</span><span>0.50 kg/s</span><span>1.00 kg/s</span></div>
+          </div>
+
+          <!-- Masa del proyectil m -->
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="sliderM" class="control-name">Masa del proyectil <span class="control-symbol" style="color: #f87171;">(m)</span></label>
+              <span id="valM" class="control-value-badge" style="color: #fca5a5; background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35);">1.0 kg</span>
+            </div>
+            <input type="range" id="sliderM" min="0.1" max="10" step="0.1" value="1.0" />
+            <div class="range-bounds"><span>0.1 kg</span><span>5.0 kg</span><span>10.0 kg</span></div>
+          </div>
+        </section>
+
+        <!-- Controles de Ejecución -->
+        <section class="section-card">
+          <div class="section-header">
+            <h2 class="section-title"><span class="dot" style="background: var(--accent-emerald);"></span>Control de Simulación</h2>
+          </div>
+
+          <div class="action-buttons">
+            <button type="button" id="btnLaunch" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              <span>Lanzar Proyectil</span>
+            </button>
+
+            <button type="button" id="btnPause" class="btn btn-secondary" disabled>
+              <svg id="iconPause" width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16"></rect>
+                <rect x="14" y="4" width="4" height="16"></rect>
+              </svg>
+              <span id="textPause">Pausar</span>
+            </button>
+
+            <button type="button" id="btnClear" class="btn btn-danger">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                <path d="M10 11v6"></path>
+                <path d="M14 11v6"></path>
+              </svg>
+              <span>Limpiar trayectorias</span>
+            </button>
+          </div>
+
+          <div class="sim-options">
+            <span>Velocidad de tiempo:</span>
+            <div class="speed-pills" role="group" aria-label="Velocidad de reproducción">
+              <button type="button" class="speed-btn" data-speed="0.5">0.5×</button>
+              <button type="button" class="speed-btn active" data-speed="1">1.0×</button>
+              <button type="button" class="speed-btn" data-speed="2">2.0×</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Comparativa de Trayectorias Guardadas -->
+        <section class="section-card" style="flex: 1; display: flex; flex-direction: column; min-height: 120px;">
+          <div class="section-header">
+            <h2 class="section-title"><span class="dot" style="background: var(--accent-purple);"></span>Historial Comparativo</h2>
+            <span id="historyCount" style="font-size: 0.72rem; font-family: 'JetBrains Mono', monospace; color: var(--text-secondary);">0 lanzamientos</span>
+          </div>
+          <div id="historyList" class="history-list">
+            <div class="history-empty">Lanza un proyectil para registrar y comparar múltiples trayectorias superpuestas.</div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Escenario Principal: Telemetría + Canvas -->
+      <section class="main-stage">
+        <!-- Panel de Telemetría Teórica e Instantánea (9 tarjetas) -->
+        <div class="telemetry-grid">
+          <!-- Fila 1: Métricas del Modelo Ideal -->
+          <div class="metric-card" style="--card-accent: #38bdf8;">
+            <span class="metric-label">Tiempo de Vuelo (Ideal)</span>
+            <div>
+              <span id="telFlightTime" class="metric-value">6.49</span><span class="metric-unit">s</span>
+            </div>
+            <span id="telCurrentTime" class="metric-sub">t = 0.00 s • T_drag = 5.82 s</span>
+          </div>
+
+          <div class="metric-card" style="--card-accent: #10b981;">
+            <span class="metric-label">Altura Máxima (Ideal)</span>
+            <div>
+              <span id="telMaxHeight" class="metric-value">51.61</span><span class="metric-unit">m</span>
+            </div>
+            <span id="telMaxHeightDrag" class="metric-sub">y_máx (Arrastre) = 42.10 m</span>
+          </div>
+
+          <div class="metric-card" style="--card-accent: #0ea5e9;">
+            <span class="metric-label">Alcance Máximo (Ideal)</span>
+            <div>
+              <span id="telMaxRange" class="metric-value">206.42</span><span class="metric-unit">m</span>
+            </div>
+            <span id="telCurrentXIdeal" class="metric-sub">x_ideal = 0.00 m</span>
+          </div>
+
+          <!-- Fila 2: Métricas de Arrastre Aerodinámico y Comparativa -->
+          <div class="metric-card" style="--card-accent: #a855f7;">
+            <span class="metric-label">Velocidad Terminal (vₜ)</span>
+            <div>
+              <span id="telTerminalVel" class="metric-value">65.40</span><span id="telTerminalUnit" class="metric-unit">m/s</span>
+            </div>
+            <span class="metric-sub">vₜ = (m · g) / b</span>
+          </div>
+
+          <div class="metric-card" style="--card-accent: #ef4444;">
+            <span class="metric-label">Alcance con Fricción</span>
+            <div>
+              <span id="telDragRange" class="metric-value">147.85</span><span class="metric-unit">m</span>
+            </div>
+            <span id="telCurrentXDrag" class="metric-sub">x_arrastre = 0.00 m</span>
+          </div>
+
+          <div class="metric-card" style="--card-accent: #f59e0b;">
+            <span class="metric-label">Diferencia de Alcance</span>
+            <div>
+              <span id="telRangeDiffPct" class="metric-value">28.37</span><span class="metric-unit">%</span>
+            </div>
+            <span id="telRangeDiffMeters" class="metric-sub">ΔX = −58.57 m</span>
+          </div>
+
+          <!-- Fila 3: Cinemática Instantánea (Proyectil con Arrastre) -->
+          <div class="metric-card" style="--card-accent: #3b82f6;">
+            <span class="metric-label">Componente Vx (Arrastre)</span>
+            <div>
+              <span id="telVx" class="metric-value">31.82</span><span class="metric-unit">m/s</span>
+            </div>
+            <span id="telVxIdealSub" class="metric-sub">Vx ideal = 31.82 m/s</span>
+          </div>
+
+          <div class="metric-card" style="--card-accent: #f43f5e;">
+            <span class="metric-label">Componente Vy (Arrastre)</span>
+            <div>
+              <span id="telVy" class="metric-value">31.82</span><span class="metric-unit">m/s</span>
+            </div>
+            <span id="telVyNote" class="metric-sub">Inicial v₀·sen(θ)</span>
+          </div>
+
+          <div class="metric-card" style="--card-accent: #14b8a6;">
+            <span class="metric-label">Rapidez |V| (Arrastre)</span>
+            <div>
+              <span id="telSpeed" class="metric-value">45.00</span><span class="metric-unit">m/s</span>
+            </div>
+            <span id="telAngleInst" class="metric-sub">φ = 45.0°</span>
+          </div>
+        </div>
+
+        <!-- Lienzo Interactivo HTML5 Canvas -->
+        <div class="canvas-wrapper" id="canvasWrapper">
+          <canvas id="simCanvas"></canvas>
+
+          <div class="canvas-status-badge" id="statusBadge">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">Listo para lanzar</span>
+          </div>
+
+          <div class="canvas-hud-top">
+            <div class="hud-chip">
+              <span class="legend-item"><span class="legend-line" style="background: #38bdf8;"></span>Ideal</span>
+              <span class="legend-item"><span class="legend-line" style="background: #ef4444;"></span>Arrastre (-b·v)</span>
+              <span class="legend-item"><span class="legend-line" style="background: #60a5fa;"></span>Vx</span>
+              <span class="legend-item"><span class="legend-line" style="background: #fb7185;"></span>Vy</span>
+            </div>
+            <div class="hud-chip" id="scaleBadge">Escala: 1 cuad. = 20 m</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /**
+     * Simulador Científico Dual: Tiro Parabólico Ideal vs. Arrastre Aerodinámico Lineal
+     * Integración numérica Runge-Kutta de 4.º orden (RK4) con paso fijo dt = 0.01s.
+     */
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. REFERENCIAS AL DOM Y ESTADO GLOBAL
+      // ==========================================
+      const canvas = document.getElementById('simCanvas');
+      const ctx = canvas.getContext('2d');
+      const canvasWrapper = document.getElementById('canvasWrapper');
+
+      // Sliders y etiquetas de valor
+      const sliderV0 = document.getElementById('sliderV0');
+      const sliderAngle = document.getElementById('sliderAngle');
+      const sliderY0 = document.getElementById('sliderY0');
+      const sliderG = document.getElementById('sliderG');
+      const sliderB = document.getElementById('sliderB');
+      const sliderM = document.getElementById('sliderM');
+
+      const valV0 = document.getElementById('valV0');
+      const valAngle = document.getElementById('valAngle');
+      const valY0 = document.getElementById('valY0');
+      const valG = document.getElementById('valG');
+      const valB = document.getElementById('valB');
+      const valM = document.getElementById('valM');
+
+      const presetButtons = document.querySelectorAll('.preset-btn');
+      const speedButtons = document.querySelectorAll('.speed-btn');
+
+      // Botones principales
+      const btnLaunch = document.getElementById('btnLaunch');
+      const btnPause = document.getElementById('btnPause');
+      const btnClear = document.getElementById('btnClear');
+      const textPause = document.getElementById('textPause');
+      const iconPause = document.getElementById('iconPause');
+
+      // Telemetría
+      const telFlightTime = document.getElementById('telFlightTime');
+      const telCurrentTime = document.getElementById('telCurrentTime');
+      const telMaxHeight = document.getElementById('telMaxHeight');
+      const telMaxHeightDrag = document.getElementById('telMaxHeightDrag');
+      const telMaxRange = document.getElementById('telMaxRange');
+      const telCurrentXIdeal = document.getElementById('telCurrentXIdeal');
+
+      const telTerminalVel = document.getElementById('telTerminalVel');
+      const telTerminalUnit = document.getElementById('telTerminalUnit');
+      const telDragRange = document.getElementById('telDragRange');
+      const telCurrentXDrag = document.getElementById('telCurrentXDrag');
+      const telRangeDiffPct = document.getElementById('telRangeDiffPct');
+      const telRangeDiffMeters = document.getElementById('telRangeDiffMeters');
+
+      const telVx = document.getElementById('telVx');
+      const telVxIdealSub = document.getElementById('telVxIdealSub');
+      const telVy = document.getElementById('telVy');
+      const telVyNote = document.getElementById('telVyNote');
+      const telSpeed = document.getElementById('telSpeed');
+      const telAngleInst = document.getElementById('telAngleInst');
+
+      // HUD y estado
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      const scaleBadge = document.getElementById('scaleBadge');
+      const historyList = document.getElementById('historyList');
+      const historyCount = document.getElementById('historyCount');
+
+      // Constantes de colores principales para las dos curvas simultáneas
+      const COLOR_IDEAL = '#38bdf8'; // Cian brillante (Trayectoria 1: Ideal)
+      const COLOR_DRAG = '#ef4444';  // Rojo brillante (Trayectoria 2: Con arrastre lineal)
+
+      // Paso fijo estricto para integración RK4 (0.01 s)
+      const RK4_DT = 0.01;
+
+      // Estado físico y de simulación
+      const state = {
+        params: {
+          v0: 45,
+          angleDeg: 45,
+          y0: 0,
+          g: 9.81,
+          b: 0.15,
+          m: 1.0
+        },
+        status: 'idle', // 'idle' | 'running' | 'paused' | 'landed'
+        timeScale: 1.0,
+        t: 0,
+        lastTimestamp: null,
+        activeLaunch: null,
+        completedTrajectories: [],
+        launchCounter: 0,
+        currentPixelsPerMeter: null
+      };
+
+      // ==========================================
+      // 2. MODELO FÍSICO DUAL (ANALÍTICO + RK4 dt=0.01s)
+      // ==========================================
+      /**
+       * Calcula la solución analítica exacta del caso ideal (b = 0)
+       */
+      function computeIdealKinematics(v0, angleDeg, y0, g) {
+        const theta = (angleDeg * Math.PI) / 180;
+        const vx0 = v0 * Math.cos(theta);
+        const vy0 = v0 * Math.sin(theta);
+
+        const discriminant = Math.max(0, vy0 * vy0 + 2 * g * y0);
+        const tFlight = (vy0 + Math.sqrt(discriminant)) / g;
+
+        const tPeak = vy0 > 0 ? vy0 / g : 0;
+        const xPeak = vx0 * tPeak;
+        const yMax = y0 + vy0 * tPeak - 0.5 * g * tPeak * tPeak;
+        const xMax = vx0 * tFlight;
+
+        return {
+          v0,
+          angleDeg,
+          theta,
+          y0,
+          g,
+          vx0,
+          vy0,
+          tFlight,
+          tPeak,
+          xPeak,
+          yMax,
+          xMax
+        };
+      }
+
+      /**
+       * Evalúa el estado analítico ideal en un tiempo t dado
+       */
+      function evaluateIdealAtTime(idealKin, t) {
+        const clampedT = Math.max(0, Math.min(t, idealKin.tFlight));
+        const x = idealKin.vx0 * clampedT;
+        let y = idealKin.y0 + idealKin.vy0 * clampedT - 0.5 * idealKin.g * clampedT * clampedT;
+        if (clampedT >= idealKin.tFlight || y < 0) {
+          y = 0;
+        }
+        const vx = idealKin.vx0;
+        const vy = idealKin.vy0 - idealKin.g * clampedT;
+        const speed = Math.hypot(vx, vy);
+        const instAngleDeg = (Math.atan2(vy, vx) * 180) / Math.PI;
+
+        return { t: clampedT, x, y, vx, vy, speed, instAngleDeg };
+      }
+
+      /**
+       * Integra la trayectoria con arrastre aerodinámico lineal F_arrastre = -b * v
+       * usando Runge-Kutta de 4.º orden (RK4) con paso fijo estricto dt = 0.01s.
+       * Cuando b = 0, las ecuaciones son dx/dt = vx, dvx/dt = 0, dy/dt = vy, dvy/dt = -g,
+       * para las cuales RK4 de 4.º orden es algebraicamente exacto.
+       */
+      function computeDragTrajectoryRK4(v0, angleDeg, y0, g, b, m) {
+        const theta = (angleDeg * Math.PI) / 180;
+        const vx0 = v0 * Math.cos(theta);
+        const vy0 = v0 * Math.sin(theta);
+        const k = b / m; // Coeficiente de amortiguamiento específico (1/s)
+        const dt = RK4_DT;
+
+        // Derivadas del sistema de EDOs de primer orden:
+        // S = [x, y, vx, vy]
+        // dS/dt = [vx, vy, -k * vx, -g - k * vy]
+        function derivatives(vx, vy) {
+          return {
+            dx: vx,
+            dy: vy,
+            dvx: -k * vx,
+            dvy: -g - k * vy
+          };
+        }
+
+        let t = 0;
+        let x = 0;
+        let y = y0;
+        let vx = vx0;
+        let vy = vy0;
+
+        let yMax = y0;
+        let xPeak = 0;
+        let tPeak = 0;
+
+        const samples = [{ t: 0, x: 0, y: y0, vx: vx0, vy: vy0 }];
+
+        // Caso borde: lanzado desde el suelo (y0 = 0) con velocidad vertical <= 0
+        if (y0 <= 0 && vy0 <= 0) {
+          return {
+            b,
+            m,
+            k,
+            terminalVelocity: b > 0 ? (m * g) / b : Infinity,
+            tFlight: 0,
+            xMax: 0,
+            yMax: 0,
+            xPeak: 0,
+            tPeak: 0,
+            samples
+          };
+        }
+
+        const maxSteps = 200000; // Límite de seguridad (2000 segundos)
+        for (let step = 0; step < maxSteps; step++) {
+          const prevT = t;
+          const prevX = x;
+          const prevY = y;
+          const prevVx = vx;
+          const prevVy = vy;
+
+          // k1
+          const d1 = derivatives(vx, vy);
+          // k2
+          const d2 = derivatives(vx + 0.5 * dt * d1.dvx, vy + 0.5 * dt * d1.dvy);
+          // k3
+          const d3 = derivatives(vx + 0.5 * dt * d2.dvx, vy + 0.5 * dt * d2.dvy);
+          // k4
+          const d4 = derivatives(vx + dt * d3.dvx, vy + dt * d3.dvy);
+
+          const nextX = x + (dt / 6) * (d1.dx + 2 * d2.dx + 2 * d3.dx + d4.dx);
+          const nextY = y + (dt / 6) * (d1.dy + 2 * d2.dy + 2 * d3.dy + d4.dy);
+          const nextVx = vx + (dt / 6) * (d1.dvx + 2 * d2.dvx + 2 * d3.dvx + d4.dvx);
+          const nextVy = vy + (dt / 6) * (d1.dvy + 2 * d2.dvy + 2 * d3.dvy + d4.dvy);
+          const nextT = t + dt;
+
+          // Detectar vértice (altura máxima) cuando vy cruza de positivo a <= 0
+          if (prevVy > 0 && nextVy <= 0) {
+            const alphaPeak = prevVy / (prevVy - nextVy);
+            tPeak = prevT + alphaPeak * dt;
+            xPeak = prevX + alphaPeak * (nextX - prevX);
+            yMax = prevY + alphaPeak * (nextY - prevY);
+          } else if (nextY > yMax) {
+            yMax = nextY;
+            xPeak = nextX;
+            tPeak = nextT;
+          }
+
+          // Detener el proyectil cuando y <= 0 (con interpolación sub-paso exacta en y = 0)
+          if (nextY <= 0 && nextT > 0) {
+            const denom = prevY - nextY;
+            const alpha = denom > 1e-12 ? prevY / denom : 1;
+            const impactT = prevT + alpha * dt;
+            const impactX = prevX + alpha * (nextX - prevX);
+            const impactVx = prevVx + alpha * (nextVx - prevVx);
+            const impactVy = prevVy + alpha * (nextVy - prevVy);
+
+            samples.push({
+              t: impactT,
+              x: impactX,
+              y: 0,
+              vx: impactVx,
+              vy: impactVy
+            });
+
+            return {
+              b,
+              m,
+              k,
+              terminalVelocity: b > 0 ? (m * g) / b : Infinity,
+              tFlight: impactT,
+              xMax: impactX,
+              yMax,
+              xPeak,
+              tPeak,
+              samples
+            };
+          }
+
+          t = nextT;
+          x = nextX;
+          y = nextY;
+          vx = nextVx;
+          vy = nextVy;
+          samples.push({ t, x, y, vx, vy });
+        }
+
+        return {
+          b,
+          m,
+          k,
+          terminalVelocity: b > 0 ? (m * g) / b : Infinity,
+          tFlight: t,
+          xMax: x,
+          yMax,
+          xPeak,
+          tPeak,
+          samples
+        };
+      }
+
+      /**
+       * Interpola linealmente sobre la tabla RK4 precalculada para obtener estado continuo en t
+       */
+      function evaluateDragAtTime(dragKin, t) {
+        const samples = dragKin.samples;
+        if (samples.length === 0) {
+          return { t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: 0, instAngleDeg: 0 };
+        }
+        if (t <= 0) {
+          const s0 = samples[0];
+          return {
+            ...s0,
+            speed: Math.hypot(s0.vx, s0.vy),
+            instAngleDeg: (Math.atan2(s0.vy, s0.vx) * 180) / Math.PI
+          };
+        }
+        if (t >= dragKin.tFlight) {
+          const sLast = samples[samples.length - 1];
+          return {
+            ...sLast,
+            speed: Math.hypot(sLast.vx, sLast.vy),
+            instAngleDeg: (Math.atan2(sLast.vy, sLast.vx) * 180) / Math.PI
+          };
+        }
+
+        // Índice directo aproximado gracias al paso fijo dt = 0.01s
+        const approxIdx = Math.min(samples.length - 2, Math.max(0, Math.floor(t / RK4_DT)));
+        let idx = approxIdx;
+        while (idx < samples.length - 2 && samples[idx + 1].t < t) {
+          idx++;
+        }
+        while (idx > 0 && samples[idx].t > t) {
+          idx--;
+        }
+
+        const sA = samples[idx];
+        const sB = samples[idx + 1];
+        const span = sB.t - sA.t;
+        const alpha = span > 1e-12 ? (t - sA.t) / span : 0;
+
+        const x = sA.x + alpha * (sB.x - sA.x);
+        const y = Math.max(0, sA.y + alpha * (sB.y - sA.y));
+        const vx = sA.vx + alpha * (sB.vx - sA.vx);
+        const vy = sA.vy + alpha * (sB.vy - sA.vy);
+        const speed = Math.hypot(vx, vy);
+        const instAngleDeg = (Math.atan2(vy, vx) * 180) / Math.PI;
+
+        return { t, x, y, vx, vy, speed, instAngleDeg };
+      }
+
+      /**
+       * Calcula la comparación completa entre ambos modelos
+       */
+      function computeDualModel(params) {
+        const ideal = computeIdealKinematics(params.v0, params.angleDeg, params.y0, params.g);
+        const drag = computeDragTrajectoryRK4(
+          params.v0,
+          params.angleDeg,
+          params.y0,
+          params.g,
+          params.b,
+          params.m
+        );
+
+        const totalDuration = Math.max(ideal.tFlight, drag.tFlight);
+        const rangeDiffMeters = ideal.xMax - drag.xMax;
+        // Diferencia porcentual de alcance entre el caso ideal y el caso con fricción
+        const rangeDiffPct =
+          ideal.xMax > 1e-6 ? Math.max(0, ((ideal.xMax - drag.xMax) / ideal.xMax) * 100) : 0;
+
+        return {
+          ideal,
+          drag,
+          totalDuration,
+          rangeDiffMeters,
+          rangeDiffPct
+        };
+      }
+
+      // ==========================================
+      // 3. GESTIÓN DE CONTROLES Y TELEMETRÍA
+      // ==========================================
+      function syncParamsFromUI() {
+        state.params.v0 = parseFloat(sliderV0.value);
+        state.params.angleDeg = parseFloat(sliderAngle.value);
+        state.params.y0 = parseFloat(sliderY0.value);
+        state.params.g = parseFloat(sliderG.value);
+        state.params.b = parseFloat(sliderB.value);
+        state.params.m = parseFloat(sliderM.value);
+
+        valV0.textContent = `${state.params.v0} m/s`;
+        valAngle.textContent = `${state.params.angleDeg}°`;
+        valY0.textContent = `${state.params.y0} m`;
+        valG.textContent = `${state.params.g.toFixed(2)} m/s²`;
+        valB.textContent = `${state.params.b.toFixed(2)} kg/s`;
+        valM.textContent = `${state.params.m.toFixed(1)} kg`;
+
+        presetButtons.forEach((btn) => {
+          const presetG = parseFloat(btn.dataset.g);
+          if (Math.abs(presetG - state.params.g) < 0.015) {
+            btn.classList.add('active');
+          } else {
+            btn.classList.remove('active');
+          }
+        });
+
+        if (state.status === 'idle' || state.status === 'landed') {
+          if (state.status === 'landed') {
+            state.status = 'idle';
+            state.activeLaunch = null;
+            state.t = 0;
+            updateStatusUI();
+          }
+          updateTelemetryPreview();
+        }
+      }
+
+      function renderComparisonMetrics(dual) {
+        const { ideal, drag, rangeDiffMeters, rangeDiffPct } = dual;
+
+        telFlightTime.textContent = ideal.tFlight.toFixed(2);
+        telMaxHeight.textContent = ideal.yMax.toFixed(2);
+        telMaxHeightDrag.textContent = `y_máx (Arrastre) = ${drag.yMax.toFixed(2)} m`;
+        telMaxRange.textContent = ideal.xMax.toFixed(2);
+
+        // Velocidad terminal v_t = m * g / b
+        if (drag.b === 0 || !Number.isFinite(drag.terminalVelocity)) {
+          telTerminalVel.textContent = '∞';
+          telTerminalUnit.textContent = ' m/s';
+        } else {
+          telTerminalVel.textContent = drag.terminalVelocity.toFixed(2);
+          telTerminalUnit.textContent = 'm/s';
+        }
+
+        // Alcance con fricción y diferencia porcentual
+        telDragRange.textContent = drag.xMax.toFixed(2);
+        telRangeDiffPct.textContent = rangeDiffPct.toFixed(2);
+        telRangeDiffMeters.textContent = `ΔX = ${rangeDiffMeters > 0.005 ? '−' : ''}${Math.abs(rangeDiffMeters).toFixed(2)} m`;
+      }
+
+      function updateTelemetryPreview() {
+        const dual = computeDualModel(state.params);
+        renderComparisonMetrics(dual);
+
+        telCurrentTime.textContent = `t = 0.00 s • T_drag = ${dual.drag.tFlight.toFixed(2)} s`;
+        telCurrentXIdeal.textContent = `x_ideal = 0.00 m`;
+        telCurrentXDrag.textContent = `x_arrastre = 0.00 m`;
+
+        telVx.textContent = dual.ideal.vx0.toFixed(2);
+        telVxIdealSub.textContent = `Vx ideal = ${dual.ideal.vx0.toFixed(2)} m/s`;
+        telVy.textContent = dual.ideal.vy0.toFixed(2);
+        telVyNote.textContent = `Inicial v₀·sen(θ)`;
+
+        telSpeed.textContent = dual.ideal.v0.toFixed(2);
+        telAngleInst.textContent = `φ = ${dual.ideal.angleDeg.toFixed(1)}°`;
+      }
+
+      function updateTelemetryLive(dual, idealInst, dragInst) {
+        renderComparisonMetrics(dual);
+
+        telCurrentTime.textContent = `t = ${state.t.toFixed(2)} s • T_drag = ${dual.drag.tFlight.toFixed(2)} s`;
+        telCurrentXIdeal.textContent = `x_ideal = ${idealInst.x.toFixed(2)} m`;
+        telCurrentXDrag.textContent = `x_arrastre = ${dragInst.x.toFixed(2)} m`;
+
+        telVx.textContent = dragInst.vx.toFixed(2);
+        telVxIdealSub.textContent = `Vx ideal = ${idealInst.vx.toFixed(2)} m/s`;
+
+        telVy.textContent = dragInst.vy.toFixed(2);
+        if (state.t >= dual.drag.tFlight) {
+          telVyNote.textContent = `Arrastre en suelo (y = 0)`;
+        } else if (dragInst.vy > 0.05) {
+          telVyNote.textContent = `Ascendiendo (↑)`;
+        } else if (dragInst.vy < -0.05) {
+          telVyNote.textContent = `Descendiendo (↓)`;
+        } else {
+          telVyNote.textContent = `Punto más alto (Vy ≈ 0)`;
+        }
+
+        telSpeed.textContent = dragInst.speed.toFixed(2);
+        telAngleInst.textContent = `φ = ${dragInst.instAngleDeg.toFixed(1)}°`;
+      }
+
+      function updateStatusUI() {
+        statusDot.className = 'status-dot';
+        if (state.status === 'idle') {
+          statusText.textContent = 'Listo para lanzar';
+          btnPause.disabled = true;
+          textPause.textContent = 'Pausar';
+          setPauseIcon(false);
+        } else if (state.status === 'running') {
+          statusDot.classList.add('running');
+          statusText.textContent = 'Simulando trayectorias...';
+          btnPause.disabled = false;
+          textPause.textContent = 'Pausar';
+          setPauseIcon(false);
+        } else if (state.status === 'paused') {
+          statusDot.classList.add('paused');
+          statusText.textContent = 'Simulación pausada';
+          btnPause.disabled = false;
+          textPause.textContent = 'Reanudar';
+          setPauseIcon(true);
+        } else if (state.status === 'landed') {
+          statusDot.classList.add('landed');
+          statusText.textContent = 'Ambos proyectiles en suelo (y = 0)';
+          btnPause.disabled = true;
+          textPause.textContent = 'Pausar';
+          setPauseIcon(false);
+        }
+      }
+
+      function setPauseIcon(isResume) {
+        if (isResume) {
+          iconPause.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"></polygon>';
+        } else {
+          iconPause.innerHTML = '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>';
+        }
+      }
+
+      // ==========================================
+      // 4. ACCIONES DE LANZAMIENTO, PAUSA Y LIMPIEZA
+      // ==========================================
+      function archiveActiveIfNeeded() {
+        if (state.activeLaunch && state.t > 0) {
+          const exists = state.completedTrajectories.some(
+            (item) => item.id === state.activeLaunch.id
+          );
+          if (!exists) {
+            state.completedTrajectories.push(state.activeLaunch);
+            renderHistoryList();
+          }
+        }
+      }
+
+      function launchProjectile() {
+        archiveActiveIfNeeded();
+
+        const dual = computeDualModel(state.params);
+        state.launchCounter += 1;
+
+        state.activeLaunch = {
+          id: Date.now() + Math.random(),
+          number: state.launchCounter,
+          dual,
+          idealPoints: [{ x: 0, y: dual.ideal.y0, t: 0 }],
+          dragPoints: [{ x: 0, y: dual.ideal.y0, t: 0 }]
+        };
+
+        state.t = 0;
+        state.status = 'running';
+        state.lastTimestamp = performance.now();
+        updateStatusUI();
+        updateTelemetryLive(
+          dual,
+          evaluateIdealAtTime(dual.ideal, 0),
+          evaluateDragAtTime(dual.drag, 0)
+        );
+      }
+
+      function togglePause() {
+        if (state.status === 'running') {
+          state.status = 'paused';
+          updateStatusUI();
+        } else if (state.status === 'paused') {
+          state.status = 'running';
+          state.lastTimestamp = performance.now();
+          updateStatusUI();
+        }
+      }
+
+      function clearTrajectories() {
+        state.completedTrajectories = [];
+        state.activeLaunch = null;
+        state.launchCounter = 0;
+        state.t = 0;
+        state.status = 'idle';
+        state.currentPixelsPerMeter = null;
+        renderHistoryList();
+        updateStatusUI();
+        updateTelemetryPreview();
+      }
+
+      function renderHistoryList() {
+        const total = state.completedTrajectories.length;
+        historyCount.textContent = `${total} ${total === 1 ? 'par' : 'pares'}`;
+
+        if (total === 0) {
+          historyList.innerHTML =
+            '<div class="history-empty">Lanza un proyectil para registrar y comparar múltiples pares Ideal vs. Arrastre.</div>';
+          return;
+        }
+
+        const itemsHtml = [...state.completedTrajectories]
+          .reverse()
+          .map((item) => {
+            const { ideal, drag, rangeDiffPct } = item.dual;
+            return `
+              <div class="history-item">
+                <div class="history-item-left">
+                  <span class="color-swatch" style="background: linear-gradient(90deg, ${COLOR_IDEAL} 50%, ${COLOR_DRAG} 50%);"></span>
+                  <span class="history-params">#${item.number} • v₀=${ideal.v0}, θ=${ideal.angleDeg}°, b=${drag.b.toFixed(2)}, m=${drag.m.toFixed(1)}</span>
+                </div>
+                <span class="history-metrics">X_id=${ideal.xMax.toFixed(0)}m | X_fr=${drag.xMax.toFixed(0)}m (−${rangeDiffPct.toFixed(1)}%)</span>
+              </div>
+            `;
+          })
+          .join('');
+
+        historyList.innerHTML = itemsHtml;
+      }
+
+      // ==========================================
+      // 5. SISTEMA DE COORDENADAS ISOMÉTRICO 1:1 Y RENDERIZADO CANVAS
+      // ==========================================
+      function resizeCanvas() {
+        const rect = canvasWrapper.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function getNiceGridStep(rawMeters) {
+        if (rawMeters <= 0) return 10;
+        const exponent = Math.floor(Math.log10(rawMeters));
+        const fraction = rawMeters / Math.pow(10, exponent);
+        let niceFraction;
+        if (fraction <= 1) niceFraction = 1;
+        else if (fraction <= 2) niceFraction = 2;
+        else if (fraction <= 2.5) niceFraction = 2.5;
+        else if (fraction <= 5) niceFraction = 5;
+        else niceFraction = 10;
+        return niceFraction * Math.pow(10, exponent);
+      }
+
+      function computeViewport(width, height) {
+        const marginLeft = 58;
+        const marginRight = 36;
+        const marginTop = 48;
+        const marginBottom = 44;
+
+        const plotWidth = Math.max(120, width - marginLeft - marginRight);
+        const plotHeight = Math.max(120, height - marginTop - marginBottom);
+
+        let maxWorldX = 40;
+        let maxWorldY = Math.max(25, state.params.y0 + 15);
+
+        const previewDual = computeDualModel(state.params);
+        maxWorldX = Math.max(maxWorldX, previewDual.ideal.xMax * 1.08, previewDual.drag.xMax * 1.08);
+        maxWorldY = Math.max(maxWorldY, previewDual.ideal.yMax * 1.15, previewDual.drag.yMax * 1.15);
+
+        if (state.activeLaunch) {
+          const { ideal, drag } = state.activeLaunch.dual;
+          maxWorldX = Math.max(maxWorldX, ideal.xMax * 1.08, drag.xMax * 1.08);
+          maxWorldY = Math.max(maxWorldY, ideal.yMax * 1.15, drag.yMax * 1.15);
+        }
+
+        for (const item of state.completedTrajectories) {
+          const { ideal, drag } = item.dual;
+          maxWorldX = Math.max(maxWorldX, ideal.xMax * 1.08, drag.xMax * 1.08);
+          maxWorldY = Math.max(maxWorldY, ideal.yMax * 1.15, drag.yMax * 1.15);
+        }
+
+        const scaleX = plotWidth / maxWorldX;
+        const scaleY = plotHeight / maxWorldY;
+        const targetPpm = Math.min(scaleX, scaleY);
+
+        if (state.currentPixelsPerMeter === null) {
+          state.currentPixelsPerMeter = targetPpm;
+        } else {
+          state.currentPixelsPerMeter += (targetPpm - state.currentPixelsPerMeter) * 0.22;
+        }
+
+        const ppm = state.currentPixelsPerMeter;
+        const originX = marginLeft;
+        const originY = height - marginBottom;
+
+        return {
+          width,
+          height,
+          originX,
+          originY,
+          ppm,
+          toScreenX: (xm) => originX + xm * ppm,
+          toScreenY: (ym) => originY - ym * ppm
+        };
+      }
+
+      function drawVectorArrow(x1, y1, x2, y2, color, lineWidth = 2.2, headLength = 9) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 2) return;
+
+        const angle = Math.atan2(dy, dx);
+        const effectiveHead = Math.min(headLength, len * 0.45);
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.lineCap = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2 - effectiveHead * 0.75 * Math.cos(angle), y2 - effectiveHead * 0.75 * Math.sin(angle));
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(
+          x2 - effectiveHead * Math.cos(angle - Math.PI / 6),
+          y2 - effectiveHead * Math.sin(angle - Math.PI / 6)
+        );
+        ctx.lineTo(
+          x2 - effectiveHead * Math.cos(angle + Math.PI / 6),
+          y2 - effectiveHead * Math.sin(angle + Math.PI / 6)
+        );
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPillLabel(text, x, y, textColor, borderColor = 'rgba(148,163,184,0.25)') {
+        ctx.save();
+        ctx.font = '600 11px "JetBrains Mono", monospace';
+        const metrics = ctx.measureText(text);
+        const padX = 6;
+        const boxW = metrics.width + padX * 2;
+        const boxH = 19;
+
+        ctx.fillStyle = 'rgba(9, 13, 22, 0.86)';
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.roundRect(x - boxW / 2, y - boxH / 2, boxW, boxH, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = textColor;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, x, y + 0.5);
+        ctx.restore();
+      }
+
+      function drawGridAndAxes(vp) {
+        const { width, height, originX, originY, ppm } = vp;
+
+        const gridStepMeters = getNiceGridStep(75 / ppm);
+        const gridStepPx = gridStepMeters * ppm;
+
+        scaleBadge.textContent = `Escala 1:1 • 1 cuad. = ${
+          Number.isInteger(gridStepMeters) ? gridStepMeters : gridStepMeters.toFixed(1)
+        } m`;
+
+        if (gridStepPx >= 45) {
+          const subStepPx = gridStepPx / 5;
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.045)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let x = originX + subStepPx; x < width; x += subStepPx) {
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, originY);
+          }
+          for (let y = originY - subStepPx; y > 0; y -= subStepPx) {
+            ctx.moveTo(originX, y);
+            ctx.lineTo(width, y);
+          }
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.13)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+
+        const maxStepsX = Math.ceil((width - originX) / gridStepPx);
+        for (let i = 1; i <= maxStepsX; i++) {
+          const x = originX + i * gridStepPx;
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, originY);
+        }
+
+        const maxStepsY = Math.ceil(originY / gridStepPx);
+        for (let j = 1; j <= maxStepsY; j++) {
+          const y = originY - j * gridStepPx;
+          ctx.moveTo(originX, y);
+          ctx.lineTo(width, y);
+        }
+        ctx.stroke();
+
+        const groundGrad = ctx.createLinearGradient(0, originY, 0, height);
+        groundGrad.addColorStop(0, 'rgba(16, 185, 129, 0.14)');
+        groundGrad.addColorStop(1, 'rgba(6, 12, 22, 0.95)');
+        ctx.fillStyle = groundGrad;
+        ctx.fillRect(0, originY, width, height - originY);
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(originX, 12);
+        ctx.lineTo(originX, originY);
+        ctx.lineTo(width - 10, originY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 11px "JetBrains Mono", monospace';
+
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText('0', originX - 8, originY + 6);
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let i = 1; i <= maxStepsX; i++) {
+          const x = originX + i * gridStepPx;
+          if (x > width - 26) break;
+          const mVal = i * gridStepMeters;
+          const label = Number.isInteger(mVal) ? `${mVal}m` : `${mVal.toFixed(1)}m`;
+          ctx.fillText(label, x, originY + 8);
+        }
+
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let j = 1; j <= maxStepsY; j++) {
+          const y = originY - j * gridStepPx;
+          if (y < 24) break;
+          const mVal = j * gridStepMeters;
+          const label = Number.isInteger(mVal) ? `${mVal}m` : `${mVal.toFixed(1)}m`;
+          ctx.fillText(label, originX - 8, y);
+        }
+      }
+
+      /**
+       * Dibuja un par histórico (Ideal + Arrastre) tenue en el fondo para comparación
+       */
+      function drawSavedTrajectoryPair(vp, item) {
+        const { ideal, drag } = item.dual;
+        const steps = 100;
+
+        // 1. Curva ideal histórica (Cian tenue discontinua)
+        ctx.save();
+        ctx.strokeStyle = COLOR_IDEAL;
+        ctx.globalAlpha = 0.28;
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const t = (ideal.tFlight * i) / steps;
+          const x = ideal.vx0 * t;
+          const y = Math.max(0, ideal.y0 + ideal.vy0 * t - 0.5 * ideal.g * t * t);
+          const sx = vp.toScreenX(x);
+          const sy = vp.toScreenY(y);
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Curva con arrastre histórica (Roja tenue continua)
+        ctx.save();
+        ctx.strokeStyle = COLOR_DRAG;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        const sList = drag.samples;
+        const stride = Math.max(1, Math.floor(sList.length / 120));
+        for (let i = 0; i < sList.length; i += stride) {
+          const sx = vp.toScreenX(sList[i].x);
+          const sy = vp.toScreenY(sList[i].y);
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        const last = sList[sList.length - 1];
+        ctx.lineTo(vp.toScreenX(last.x), vp.toScreenY(last.y));
+        ctx.stroke();
+
+        // Marcador de impacto histórico con arrastre
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = COLOR_DRAG;
+        ctx.beginPath();
+        ctx.arc(vp.toScreenX(drag.xMax), vp.toScreenY(0), 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawLauncher(vp, y0, angleDeg) {
+        const baseX = vp.toScreenX(0);
+        const groundY = vp.toScreenY(0);
+        const launchY = vp.toScreenY(y0);
+
+        ctx.save();
+
+        if (y0 > 0) {
+          const colW = 18;
+          ctx.fillStyle = 'rgba(51, 65, 85, 0.55)';
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+          ctx.lineWidth = 1.2;
+          ctx.fillRect(baseX - colW / 2, launchY, colW, groundY - launchY);
+          ctx.strokeRect(baseX - colW / 2, launchY, colW, groundY - launchY);
+
+          drawPillLabel(`y₀=${y0}m`, baseX - 34, launchY, '#cbd5e1');
+        }
+
+        const thetaRad = (angleDeg * Math.PI) / 180;
+        if (angleDeg > 0) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(baseX, launchY, 26, -thetaRad, 0);
+          ctx.stroke();
+        }
+
+        const barrelLen = 28;
+        ctx.translate(baseX, launchY);
+        ctx.rotate(-thetaRad);
+
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(0, -5, barrelLen, 10, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      /**
+       * Vista previa en reposo mostrando ambas parábolas proyectadas (Cian ideal y Roja con arrastre)
+       */
+      function drawIdlePreview(vp) {
+        const dual = computeDualModel(state.params);
+        const { ideal, drag } = dual;
+
+        // 1. Guía punteada Ideal (Cian)
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        const steps = 80;
+        for (let i = 0; i <= steps; i++) {
+          const t = (ideal.tFlight * i) / steps;
+          const x = ideal.vx0 * t;
+          const y = Math.max(0, ideal.y0 + ideal.vy0 * t - 0.5 * ideal.g * t * t);
+          const sx = vp.toScreenX(x);
+          const sy = vp.toScreenY(y);
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Guía punteada Arrastre RK4 (Roja)
+        if (drag.b > 0) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+          ctx.setLineDash([3, 4]);
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          const sList = drag.samples;
+          const stride = Math.max(1, Math.floor(sList.length / 90));
+          for (let i = 0; i < sList.length; i += stride) {
+            const sx = vp.toScreenX(sList[i].x);
+            const sy = vp.toScreenY(sList[i].y);
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          const last = sList[sList.length - 1];
+          ctx.lineTo(vp.toScreenX(last.x), vp.toScreenY(last.y));
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const inst = evaluateDragAtTime(drag, 0);
+        const px = vp.toScreenX(0);
+        const py = vp.toScreenY(ideal.y0);
+        drawVelocityVectors(px, py, inst);
+        const initialAngleRad = (-state.params.angleDeg * Math.PI) / 180;
+        drawWhiteChicken(px, py, initialAngleRad, COLOR_DRAG, {
+          scale: 0.95,
+          isLanded: false,
+          wingPhase: 0
+        });
+      }
+
+      /**
+       * Dibuja descomposición vectorial (Vx, Vy y V total) en tiempo real sobre el proyectil
+       */
+      function drawVelocityVectors(px, py, inst) {
+        const vectorScale = 1.65;
+        const maxVecPx = 115;
+
+        const rawVxPx = inst.vx * vectorScale;
+        const rawVyPx = -inst.vy * vectorScale;
+        const rawLen = Math.hypot(rawVxPx, rawVyPx);
+
+        const clampFactor = rawLen > maxVecPx && rawLen > 0 ? maxVecPx / rawLen : 1;
+        const vxPx = rawVxPx * clampFactor;
+        const vyPx = rawVyPx * clampFactor;
+
+        const tipVX = px + vxPx;
+        const tipVY = py + vyPx;
+
+        // Líneas guía punteadas formando el rectángulo de descomposición
+        if (Math.abs(vxPx) > 3 && Math.abs(vyPx) > 3) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+          ctx.setLineDash([3, 3]);
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(tipVX, py);
+          ctx.lineTo(tipVX, tipVY);
+          ctx.lineTo(px, tipVY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Componente Horizontal Vx (Azul)
+        if (Math.abs(vxPx) > 2) {
+          drawVectorArrow(px, py, tipVX, py, '#60a5fa', 2.2, 8);
+          drawPillLabel(
+            `Vx=${inst.vx.toFixed(1)}`,
+            px + vxPx * 0.5,
+            py + (vyPx >= 0 ? -15 : 16),
+            '#93c5fd',
+            'rgba(96, 165, 250, 0.4)'
+          );
+        }
+
+        // Componente Vertical Vy (Rosa)
+        if (Math.abs(vyPx) > 2) {
+          drawVectorArrow(px, py, px, tipVY, '#fb7185', 2.2, 8);
+          drawPillLabel(
+            `Vy=${inst.vy.toFixed(1)}`,
+            px - 44,
+            py + vyPx * 0.5,
+            '#fda4af',
+            'rgba(251, 113, 133, 0.4)'
+          );
+        }
+
+        // Vector Velocidad Resultante V
+        if (Math.hypot(vxPx, vyPx) > 3) {
+          drawVectorArrow(px, py, tipVX, tipVY, '#f8fafc', 2.7, 10);
+          drawPillLabel(
+            `V=${inst.speed.toFixed(1)} m/s`,
+            tipVX + 44,
+            tipVY + (vyPx <= 0 ? -14 : 14),
+            '#f8fafc',
+            'rgba(248, 250, 252, 0.45)'
+          );
+        }
+      }
+
+      /**
+       * Dibuja un pollo blanco detallado directamente en HTML5 Canvas 2D:
+       * - Cuerpo ovalado plumoso blanco con sombreado suave
+       * - Cola de plumas blancas en la parte trasera
+       * - Patitas amarillas plegadas en vuelo o apoyadas en el suelo
+       * - Cabeza con cresta roja dentada, barbilla roja, pico amarillo-naranja y ojo expresivo
+       * - Ala blanca con borde suave y ligero aleteo dinámico
+       * - Rotación dinámica alineada con el vector velocidad atan2(-vy, vx) y pose horizontal en y = 0
+       */
+      function drawWhiteChicken(px, py, angleRad, auraColor, options = {}) {
+        const scale = options.scale || 1.0;
+        const isLanded = Boolean(options.isLanded);
+        const alpha = options.alpha !== undefined ? options.alpha : 1.0;
+        const wingPhase = options.wingPhase || 0;
+        const label = options.label || '';
+
+        // Al impactar el suelo (y = 0), el pollo queda apoyado horizontalmente sobre el suelo
+        const effectiveAngle = isLanded ? 0 : angleRad;
+        // Ajuste vertical para que sus patitas apoyen exactamente sobre la línea y = 0 al aterrizar
+        const verticalOffset = isLanded ? -11 * scale : 0;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(px, py + verticalOffset);
+
+        // Halo sutil identificador del modelo (cian para ideal, rojo para arrastre)
+        const auraGrad = ctx.createRadialGradient(0, 0, 4 * scale, 0, 0, 26 * scale);
+        auraGrad.addColorStop(0, auraColor);
+        auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26 * scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sombra de contacto en el suelo cuando ha aterrizado
+        if (isLanded) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+          ctx.beginPath();
+          ctx.ellipse(0, 11 * scale, 13 * scale, 3 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        ctx.rotate(effectiveAngle);
+        ctx.scale(scale, scale);
+
+        // 1. Patitas amarillas (apoyadas en el suelo si aterrizó, o recogidas hacia atrás en vuelo)
+        ctx.strokeStyle = '#f59e0b';
+        ctx.fillStyle = '#fbbf24';
+        ctx.lineWidth = 2.1;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (isLanded) {
+          // Pata trasera apoyada
+          ctx.beginPath();
+          ctx.moveTo(-3, 6);
+          ctx.lineTo(-4, 11);
+          ctx.lineTo(1, 11);
+          ctx.moveTo(-4, 11);
+          ctx.lineTo(-6, 11);
+          ctx.stroke();
+
+          // Pata delantera apoyada
+          ctx.beginPath();
+          ctx.moveTo(3, 6);
+          ctx.lineTo(3, 11);
+          ctx.lineTo(8, 11);
+          ctx.moveTo(3, 11);
+          ctx.lineTo(1, 11);
+          ctx.stroke();
+        } else {
+          // Patitas plegadas aerodinámicamente hacia atrás durante el vuelo
+          ctx.beginPath();
+          ctx.moveTo(-4, 6);
+          ctx.lineTo(-10, 9);
+          ctx.lineTo(-13, 8);
+          ctx.moveTo(-10, 9);
+          ctx.lineTo(-12, 11);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(1, 7);
+          ctx.lineTo(-5, 10);
+          ctx.lineTo(-8, 9);
+          ctx.stroke();
+        }
+
+        // 2. Cola de plumas blancas en la parte trasera
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-11, -1);
+        ctx.quadraticCurveTo(-20, -9, -22, -4);
+        ctx.quadraticCurveTo(-18, -2, -16, -1);
+        ctx.quadraticCurveTo(-22, -1, -21, 3);
+        ctx.quadraticCurveTo(-17, 3, -15, 3);
+        ctx.quadraticCurveTo(-19, 5, -17, 7);
+        ctx.quadraticCurveTo(-12, 6, -10, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 3. Cuerpo redondo/ovalado blanco plumoso con degradado suave
+        const bodyGrad = ctx.createRadialGradient(-2, -3, 2, 0, 0, 16);
+        bodyGrad.addColorStop(0, '#ffffff');
+        bodyGrad.addColorStop(0.75, '#f1f5f9');
+        bodyGrad.addColorStop(1, '#cbd5e1');
+
+        ctx.fillStyle = bodyGrad;
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.ellipse(-1, 1, 13.5, 9.5, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Detalle de plumaje suave en el pecho
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(6, 2, 4.5, -0.5, 0.9);
+        ctx.stroke();
+
+        // 4. Cabeza blanca integrada con el cuello
+        const headGrad = ctx.createRadialGradient(9, -8, 1.5, 10, -7, 8);
+        headGrad.addColorStop(0, '#ffffff');
+        headGrad.addColorStop(1, '#e2e8f0');
+
+        ctx.fillStyle = headGrad;
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(10, -6.5, 6.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Suavizar unión cuello-cuerpo
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.ellipse(6.5, -3, 5.5, 5, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 5. Cresta roja dentada sobre la cabeza
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#b91c1c';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(6.5, -12.5);
+        ctx.quadraticCurveTo(6.5, -18, 9, -16.5);
+        ctx.quadraticCurveTo(10.5, -19.5, 12.2, -16.2);
+        ctx.quadraticCurveTo(14.5, -18.2, 14.2, -13.2);
+        ctx.quadraticCurveTo(11, -11.5, 6.5, -12.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 6. Barbilla roja (carúncula) bajo el pico
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.ellipse(14.5, -1.8, 2.1, 3.0, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 7. Pico amarillo-naranja triangular expresivo
+        ctx.fillStyle = '#f97316';
+        ctx.strokeStyle = '#c2410c';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(16, -8.2);
+        ctx.lineTo(22.5, -6.2);
+        ctx.lineTo(16, -4.0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Línea divisoria del pico
+        ctx.beginPath();
+        ctx.moveTo(16.2, -6.1);
+        ctx.lineTo(21.2, -6.2);
+        ctx.stroke();
+
+        // 8. Ojo expresivo con brillo
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(12.2, -7.5, 1.75, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Destello blanco en el ojo
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(12.7, -8.0, 0.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 9. Ala blanca con borde suave y ligero aleteo dinámico
+        const wingFlapAngle = isLanded ? 0.08 : Math.sin(wingPhase) * 0.28 - 0.12;
+        ctx.save();
+        ctx.translate(-1, -0.5);
+        ctx.rotate(wingFlapAngle);
+
+        const wingGrad = ctx.createLinearGradient(-6, -4, 4, 5);
+        wingGrad.addColorStop(0, '#ffffff');
+        wingGrad.addColorStop(1, '#e2e8f0');
+
+        ctx.fillStyle = wingGrad;
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(4, -2);
+        ctx.quadraticCurveTo(-5, -4.5, -9.5, 0.5);
+        ctx.quadraticCurveTo(-6.5, 5.5, 1.5, 4.2);
+        ctx.quadraticCurveTo(5.5, 2.5, 4, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Plumas interiores del ala
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(-2, 0.5);
+        ctx.lineTo(-6.5, 1.2);
+        ctx.moveTo(-1, 2.3);
+        ctx.lineTo(-5.2, 3.1);
+        ctx.stroke();
+
+        ctx.restore();
+        ctx.restore();
+
+        // Etiqueta discreta del modelo encima del pollo
+        if (label) {
+          drawPillLabel(label, 0, -25 * scale, auraColor, 'rgba(148, 163, 184, 0.3)');
+        }
+
+        ctx.restore();
+      }
+
+      /**
+       * Dibuja ambas trayectorias simultáneas en el lanzamiento activo:
+       * - Trayectoria 1 (Ideal): Cian (#38bdf8), discontinua elegante para diferenciarla incluso si b = 0
+       * - Trayectoria 2 (Con Arrastre RK4): Roja (#ef4444), sólida luminosa
+       */
+      function drawActiveLaunch(vp, launch) {
+        const { dual, idealPoints, dragPoints } = launch;
+        const { ideal, drag } = dual;
+
+        // 1. Rastro de la trayectoria Ideal (Cian)
+        if (idealPoints.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = COLOR_IDEAL;
+          ctx.lineWidth = 2.4;
+          ctx.setLineDash([6, 4]);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          for (let i = 0; i < idealPoints.length; i++) {
+            const sx = vp.toScreenX(idealPoints[i].x);
+            const sy = vp.toScreenY(idealPoints[i].y);
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 2. Rastro de la trayectoria con Arrastre Lineal (Roja)
+        if (dragPoints.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = COLOR_DRAG;
+          ctx.lineWidth = 2.8;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.shadowColor = 'rgba(239, 68, 68, 0.45)';
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          for (let i = 0; i < dragPoints.length; i++) {
+            const sx = vp.toScreenX(dragPoints[i].x);
+            const sy = vp.toScreenY(dragPoints[i].y);
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Marcador de altura máxima ideal una vez superado su vértice
+        if (state.t >= ideal.tPeak && ideal.yMax > ideal.y0 + 0.2) {
+          const peakSx = vp.toScreenX(ideal.xPeak);
+          const peakSy = vp.toScreenY(ideal.yMax);
+
+          ctx.save();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(peakSx, peakSy);
+          ctx.lineTo(peakSx, vp.toScreenY(0));
+          ctx.stroke();
+          ctx.restore();
+
+          drawPillLabel(
+            `y_máx ideal=${ideal.yMax.toFixed(1)}m`,
+            peakSx,
+            peakSy - 16,
+            '#7dd3fc',
+            'rgba(56, 189, 248, 0.4)'
+          );
+        }
+
+        // Marcador de altura máxima con arrastre una vez superado su vértice
+        if (drag.b > 0 && state.t >= drag.tPeak && drag.yMax > ideal.y0 + 0.2) {
+          const dragPeakSx = vp.toScreenX(drag.xPeak);
+          const dragPeakSy = vp.toScreenY(drag.yMax);
+          drawPillLabel(
+            `y_máx arrastre=${drag.yMax.toFixed(1)}m`,
+            dragPeakSx,
+            dragPeakSy + 18,
+            '#fca5a5',
+            'rgba(239, 68, 68, 0.45)'
+          );
+        }
+
+        const idealInst = evaluateIdealAtTime(ideal, state.t);
+        const dragInst = evaluateDragAtTime(drag, state.t);
+
+        const idealSx = vp.toScreenX(idealInst.x);
+        const idealSy = vp.toScreenY(idealInst.y);
+        const dragSx = vp.toScreenX(dragInst.x);
+        const dragSy = vp.toScreenY(dragInst.y);
+
+        // Etiqueta de alcance ideal al aterrizar
+        if (state.t >= ideal.tFlight && drag.b > 0) {
+          drawPillLabel(
+            `Ideal = ${ideal.xMax.toFixed(1)} m`,
+            idealSx,
+            idealSy - 34,
+            '#7dd3fc',
+            'rgba(56, 189, 248, 0.5)'
+          );
+        }
+
+        // Etiqueta de alcance con arrastre al aterrizar
+        if (state.t >= drag.tFlight) {
+          drawPillLabel(
+            drag.b > 0 ? `Arrastre = ${drag.xMax.toFixed(1)} m` : `Alcance = ${drag.xMax.toFixed(2)} m`,
+            dragSx,
+            dragSy - (drag.b > 0 ? 48 : 34),
+            '#fca5a5',
+            'rgba(239, 68, 68, 0.55)'
+          );
+        }
+
+        // Orientación dinámica según vector velocidad instantánea: atan2(-vy, vx)
+        const idealLanded = state.t >= ideal.tFlight;
+        const dragLanded = state.t >= drag.tFlight;
+
+        const idealHeading = Math.atan2(-idealInst.vy, idealInst.vx);
+        const dragHeading = Math.atan2(-dragInst.vy, dragInst.vx);
+
+        // Pollo 1 (Trayectoria Ideal - Cian): se muestra ligeramente translúcido si b > 0 para distinguir ambos
+        drawWhiteChicken(idealSx, idealSy, idealHeading, COLOR_IDEAL, {
+          scale: 0.88,
+          isLanded: idealLanded,
+          alpha: drag.b > 0 ? 0.85 : 0.0,
+          wingPhase: state.t * 15,
+          label: drag.b > 0 && !idealLanded ? 'Ideal' : ''
+        });
+
+        // Descomposición vectorial en tiempo real sobre el proyectil principal con arrastre (Rojo)
+        drawVelocityVectors(dragSx, dragSy, dragInst);
+
+        // Pollo 2 (Trayectoria con Arrastre / Principal - Rojo)
+        drawWhiteChicken(dragSx, dragSy, dragHeading, COLOR_DRAG, {
+          scale: 1.0,
+          isLanded: dragLanded,
+          alpha: 1.0,
+          wingPhase: state.t * 17 + 1.1,
+          label: drag.b > 0 && !dragLanded ? 'Arrastre' : ''
+        });
+      }
+
+      // ==========================================
+      // 6. BUCLE DE ANIMACIÓN (requestAnimationFrame)
+      // ==========================================
+      function renderScene() {
+        const rect = canvasWrapper.getBoundingClientRect();
+        const width = rect.width;
+        const height = rect.height;
+
+        ctx.clearRect(0, 0, width, height);
+
+        const vp = computeViewport(width, height);
+        drawGridAndAxes(vp);
+
+        // Dibujar historial de trayectorias superpuestas
+        for (const item of state.completedTrajectories) {
+          drawSavedTrajectoryPair(vp, item);
+        }
+
+        if (state.activeLaunch) {
+          drawLauncher(vp, state.activeLaunch.dual.ideal.y0, state.activeLaunch.dual.ideal.angleDeg);
+          drawActiveLaunch(vp, state.activeLaunch);
+        } else {
+          drawLauncher(vp, state.params.y0, state.params.angleDeg);
+          drawIdlePreview(vp);
+        }
+      }
+
+      function animationLoop(timestamp) {
+        if (state.lastTimestamp === null) {
+          state.lastTimestamp = timestamp;
+        }
+        const rawDt = Math.min(0.05, (timestamp - state.lastTimestamp) / 1000);
+        state.lastTimestamp = timestamp;
+
+        if (state.status === 'running' && state.activeLaunch) {
+          const { dual, idealPoints, dragPoints } = state.activeLaunch;
+          state.t += rawDt * state.timeScale;
+
+          const clampedT = Math.min(state.t, dual.totalDuration);
+          state.t = clampedT;
+
+          const idealInst = evaluateIdealAtTime(dual.ideal, clampedT);
+          const dragInst = evaluateDragAtTime(dual.drag, clampedT);
+
+          if (clampedT <= dual.ideal.tFlight + RK4_DT) {
+            idealPoints.push({ x: idealInst.x, y: idealInst.y, t: idealInst.t });
+          }
+          if (clampedT <= dual.drag.tFlight + RK4_DT) {
+            dragPoints.push({ x: dragInst.x, y: dragInst.y, t: dragInst.t });
+          }
+
+          updateTelemetryLive(dual, idealInst, dragInst);
+
+          if (clampedT >= dual.totalDuration) {
+            state.status = 'landed';
+            updateStatusUI();
+            archiveActiveIfNeeded();
+          }
+        }
+
+        renderScene();
+        requestAnimationFrame(animationLoop);
+      }
+
+      // ==========================================
+      // 7. EVENT LISTENERS E INICIALIZACIÓN
+      // ==========================================
+      [sliderV0, sliderAngle, sliderY0, sliderG, sliderB, sliderM].forEach((slider) => {
+        slider.addEventListener('input', syncParamsFromUI);
+      });
+
+      presetButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sliderG.value = btn.dataset.g;
+          syncParamsFromUI();
+        });
+      });
+
+      speedButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          speedButtons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.timeScale = parseFloat(btn.dataset.speed);
+        });
+      });
+
+      btnLaunch.addEventListener('click', launchProjectile);
+      btnPause.addEventListener('click', togglePause);
+      btnClear.addEventListener('click', clearTrajectories);
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // Inicialización
+      resizeCanvas();
+      syncParamsFromUI();
+      updateStatusUI();
+      requestAnimationFrame(animationLoop);
+    })();
+  </script>
+</body>
+</html>
